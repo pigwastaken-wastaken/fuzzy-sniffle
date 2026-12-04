@@ -1,0 +1,35 @@
+ name: build-dylib
+
+  on:
+    workflow_dispatch:
+    push:
+      paths:
+        - "**"
+
+  jobs:
+    build:
+      runs-on: macos-14
+      steps:
+        - uses: actions/checkout@v4
+
+        - name: Install Theos
+          run: |
+            brew install ldid xz
+            git clone --recursive --depth 1 https://github.com/theos/theos.git "$HOME/theos"
+            echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+        - name: Build
+          run: |
+            DIR=$(dirname "$(find . -name Makefile -not -path './.theos/*' | head -n1)")
+            echo "building in $DIR"
+            make -C "$DIR" clean || true
+            make -C "$DIR" -j4 FINALPACKAGE=1
+            mkdir -p dist
+            find . -name "*.dylib" -exec cp {} dist/ \;
+            ls -l dist
+
+        - uses: actions/upload-artifact@v4
+          with:
+            name: IGDump-dylib
+            path: dist/*.dylib
+            if-no-files-found: error
